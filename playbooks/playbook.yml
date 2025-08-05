@@ -1,0 +1,20 @@
+- name: Instalar jdk
+  hosts: tomcat
+  become: true
+  roles:
+    - roles/jdk
+  tags: jdk
+- name: Levanta tomcat
+  hosts: tomcat
+  become: true
+  roles:
+    - roles/tomcat
+  tags: tomcat
+- name: Instalar y levantar mysql
+  hosts: tomcat
+  become: true
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+  roles:
+    - roles/mysql
+  tags: mysql
