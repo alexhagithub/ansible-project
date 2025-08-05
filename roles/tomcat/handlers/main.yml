@@ -1,0 +1,8 @@
+---
+# handlers file for role/tomcat
+- name: Reiniciar Tomcat
+  systemd:
+    name: tomcat
+    daemon_reload: yes
+    state: restarted
+    enabled: yes

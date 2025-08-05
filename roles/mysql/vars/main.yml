@@ -1,0 +1,7 @@
+---
+# vars file for role/mysql
+mysql_package: mysql-server
+mysql_service_name: mysql
+mysql_app_user:    tomcat
+mysql_app_host:    localhost
+mysql_app_db:      mydatabase

@@ -1,0 +1,83 @@
+---
+# tasks file for role/tomcat
+- name: Crear directorio Tomcat
+  file:
+    path: "{{ tomcat_install_dir }}"
+    state: directory
+    mode: '0755'
+
+- name: Descargar Tomcat
+  get_url:
+    url: "{{ tomcat_url }}"
+    dest: /tmp/apache-tomcat.tar.gz
+
+- name: Crear grupo {{ tomcat_group }}
+  group:
+    name: "{{ tomcat_group }}"
+    state: present
+  tags: [install]
+
+- name: Crear usuario {{ tomcat_user }}
+  user:
+    name: "{{ tomcat_user }}"
+    group: "{{ tomcat_group }}"
+    shell: /bin/false
+    system: yes
+    create_home: no
+  tags: [install]
+
+- name: Extraer Tomcat
+  unarchive:
+    src: /tmp/apache-tomcat.tar.gz
+    dest: "{{ tomcat_install_dir }}"
+    remote_src: yes
+    extra_opts: [--strip-components=1]
+
+- name: Asegurar que {{ tomcat_user }} sea dueño de la instalación
+  file:
+    path: "{{ tomcat_install_dir }}"
+    recurse: yes
+    owner: "{{ tomcat_user }}"
+    group: "{{ tomcat_group }}"
+  tags: [install]
+
+- name: Dar permisos de ejecución a scripts
+  file:
+    path: "{{ tomcat_install_dir }}/bin/{{ item }}"
+    mode: '0755'
+  loop:
+    - startup.sh
+    - catalina.sh
+
+- name: Iniciar Tomcat
+  shell: "{{ tomcat_install_dir }}/bin/startup.sh"
+  args:
+    chdir: "{{ tomcat_install_dir }}/bin"
+
+- name: Eliminar página de bienvenida por defecto
+  file:
+    path: "{{ tomcat_home }}/webapps/ROOT/index.jsp"
+    state: absent
+  tags: [config]
+
+- name: Desplegar página de inicio personalizada
+  template:                             # o template: si usas .j2
+    src: index.html.j2             # o index.html.j2 si usas template
+    dest: "{{ tomcat_home }}/webapps/ROOT/index.html"
+    owner: "{{ tomcat_user | default('tomcat') }}"
+    group: "{{ tomcat_group | default('tomcat') }}"
+    mode: '0644'
+  notify: Reiniciar Tomcat
+  tags: [config]
+
+- name: "Config: Copiar archivo de servicio systemd para Tomcat"
+  template:
+    src: "{{ playbook_dir }}/../templates/tomcat.service.j2"
+    dest: /etc/systemd/system/tomcat.service
+    owner: root
+    group: root
+    mode: '0644'
+    backup: yes
+  notify: Reiniciar Tomcat
+  become: yes
+  tags: ['config', 'main-config']

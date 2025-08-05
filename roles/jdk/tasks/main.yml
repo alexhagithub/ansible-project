@@ -1,0 +1,7 @@
+---
+# tasks file for role/jdk
+- name: Instalar Java
+  apt:
+    name: "{{ jdk_package }}"
+    state: present
+    update_cache: yes

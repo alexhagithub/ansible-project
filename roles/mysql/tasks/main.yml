@@ -1,0 +1,74 @@
+---
+# tasks file for role/mysql
+- name: Cargar vars sensibles desde Vault
+  include_vars:
+    file: "{{ role_path }}/vars/secrets.yml"
+  tags: always
+# 1) Instala el conector PyMySQL para que mysql_* funcione
+- name: Instalar conector PyMySQL
+  apt:
+    name: python3-pymysql
+    state: present
+    update_cache: yes
+  tags: [install, prerequisites]
+
+# 2) Instala MySQL
+- name: Instalar paquete {{ mysql_package }}
+  apt:
+    name: "{{ mysql_package }}"
+    state: present
+    update_cache: yes
+  tags: [install]
+
+# 3) Inicia y habilita el servicio
+- name: Arrancar y habilitar servicio {{ mysql_service_name }}
+  systemd:
+    name: "{{ mysql_service_name }}"
+    state: started
+    enabled: yes
+  notify: Reiniciar MySQL
+  tags: [install]
+
+# 4) Configurar contraseña de root
+- name: Asegurar contraseña de root y acceso remoto
+  ansible.builtin.mysql_user:
+    login_user: root
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+    name: root
+    host_all: yes
+    password: "{{ mysql_root_password }}"
+    priv: "*.*:ALL,GRANT"
+    state: present
+    check_implicit_admin: yes
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+  notify: Reiniciar MySQL
+  tags: [configure]
+
+# 5) Crear base de datos para Tomcat
+- name: Crear base de datos {{ mysql_app_db }}
+  ansible.builtin.mysql_db:
+    name: "{{ mysql_app_db }}"
+    state: present
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+    login_host: localhost
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+  tags: [configure]
+
+# 6) Crear usuario mysql_app_user y darle permisos
+- name: Crear usuario '{{ mysql_app_user }}' para Tomcat
+  ansible.builtin.mysql_user:
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+    name: "{{ mysql_app_user }}"
+    host: "{{ mysql_app_host }}"
+    password: "{{ mysql_app_password }}"
+    priv: "{{ mysql_app_db }}.*:ALL"
+    state: present
+    check_implicit_admin: yes
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+  notify: Reiniciar MySQL
+  tags: [configure]

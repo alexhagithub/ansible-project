@@ -1,0 +1,3 @@
+---
+# vars file for role/jdk
+jdk_package: openjdk-11-jdk
